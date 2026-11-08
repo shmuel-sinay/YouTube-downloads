@@ -35,6 +35,7 @@ import json
 import re
 import os
 import shutil
+import struct
 import signal
 import subprocess
 import sys
@@ -1050,7 +1051,67 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with f.open("rb") as fh:
                 shutil.copyfileobj(fh, self.wfile)
             return
+        if u.path.startswith("/play/"):
+            # The site's player: the same finished download, but the media file is read straight
+            # out of the zip (it's stored uncompressed — see to_zip) and served inline, with Range
+            # support so the browser can seek instead of just playing start-to-end.
+            return self._play(u, urllib.parse.unquote(u.path[len("/play/"):]))
         self._send(404, "not found")
+
+    _CT = {".mp4": "video/mp4", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".webm": "video/webm"}
+
+    def _play(self, u, name: str) -> None:
+        key = urllib.parse.parse_qs(u.query).get("k", [""])[0]
+        f = OUT / name
+        if key != FILE_KEY or "/" in name or not f.is_file():
+            return self._send(404, "not found (או שהשרת נרדם והקובץ נמחק)")
+        try:
+            with zipfile.ZipFile(f) as zf:
+                info = next((i for i in zf.infolist() if not i.is_dir()), None)
+                if not info or info.compress_type != zipfile.ZIP_STORED:
+                    return self._send(415, "הקובץ הזה לא נתמך לנגינה")
+                # The media's bytes sit at a fixed offset inside the zip (local header + name + extra).
+                with f.open("rb") as fh:
+                    fh.seek(info.header_offset)
+                    lh = fh.read(30)
+                    nlen, elen = struct.unpack("<HH", lh[26:30])
+                    start = info.header_offset + 30 + nlen + elen
+                size = info.file_size
+                ctype = self._CT.get(Path(info.filename).suffix.lower(), "application/octet-stream")
+                rng = self.headers.get("Range", "")
+                m = re.match(r"bytes=(\d*)-(\d*)", rng)
+                lo, hi = 0, size - 1
+                if m and (m.group(1) or m.group(2)):
+                    if m.group(1):
+                        lo = int(m.group(1))
+                    if m.group(2):
+                        hi = int(m.group(2))
+                    elif m.group(1):
+                        hi = size - 1
+                lo, hi = max(0, lo), min(size - 1, hi)
+                self.send_response(206 if rng else 200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(hi - lo + 1))
+                if rng:
+                    self.send_header("Content-Range", f"bytes {lo}-{hi}/{size}")
+                self.end_headers()
+                with f.open("rb") as fh:
+                    fh.seek(start + lo)
+                    left = hi - lo + 1
+                    while left > 0:
+                        chunk = fh.read(min(1 << 20, left))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:
+            try:
+                self._send(500, str(e)[:200])
+            except Exception:
+                pass
 
     def do_HEAD(self):
         # Render probes the port with HEAD; answer like GET / without a body.

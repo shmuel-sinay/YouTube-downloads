@@ -2752,6 +2752,10 @@ function jobRow(j) {
   if (j.status === "done" && APP() && HAVE.has(j.videoId)) a.push(btn("showfile", j.videoId, "folder", "פתח תיקייה", "primary"));
   if (j.status === "done" && j.fileUrl) a.push(APP() ? btn("pcdl", j.videoId, "download", HAVE.has(j.videoId) ? "הורד שוב למחשב" : "הורד עכשיו למחשב", HAVE.has(j.videoId) ? "" : "go")
     : '<a class="ibtn go" href="' + esc(j.fileUrl) + '" target="_blank" rel="noopener" title="הורדה">' + icon("download") + '</a>');
+  // Playing straight from the browser: only for a file still on the download server itself (/files/…) —
+  // a zip the server can read a member out of on the fly. An R2 url has no server behind it to do that.
+  if (j.status === "done" && j.fileUrl && /\/files\//.test(j.fileUrl))
+    a.push('<a class="ibtn" href="' + esc(j.fileUrl.replace("/files/", "/play/")) + '" target="_blank" rel="noopener" title="נגן בדפדפן">' + icon("play") + '</a>');
   if (j.status === "done" && S.profile && S.profile.admin && !j.yemot && j.kind !== "list" && j.kind !== "search") a.push(btn("tophone", j.videoId, "monitor", "העלה לקו הטלפון (לשלוחה לבחירה)"));
   if (j.status === "queued") a.push(btn("priority", j.videoId, "now", "הורד עכשיו — לפני כל השאר", "primary"));
   if (j.status === "paused") a.push(btn("resume", j.videoId, "play", "המשך", "primary"), btn("priority", j.videoId, "now", "הורד עכשיו"));
