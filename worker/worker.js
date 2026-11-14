@@ -2754,7 +2754,7 @@ function jobRow(j) {
     : '<a class="ibtn go" href="' + esc(j.fileUrl) + '" target="_blank" rel="noopener" title="הורדה">' + icon("download") + '</a>');
   // Playing straight from the browser: only for a file still on the download server itself (/files/…) —
   // a zip the server can read a member out of on the fly. An R2 url has no server behind it to do that.
-  if (j.status === "done" && j.fileUrl && /\/files\//.test(j.fileUrl))
+  if (j.status === "done" && j.fileUrl && j.fileUrl.includes("/files/"))
     a.push('<a class="ibtn" href="' + esc(j.fileUrl.replace("/files/", "/play/")) + '" target="_blank" rel="noopener" title="נגן בדפדפן">' + icon("play") + '</a>');
   if (j.status === "done" && S.profile && S.profile.admin && !j.yemot && j.kind !== "list" && j.kind !== "search") a.push(btn("tophone", j.videoId, "monitor", "העלה לקו הטלפון (לשלוחה לבחירה)"));
   if (j.status === "queued") a.push(btn("priority", j.videoId, "now", "הורד עכשיו — לפני כל השאר", "primary"));
