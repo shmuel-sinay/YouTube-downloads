@@ -503,10 +503,14 @@ async function feedOf(ch, env) {
 function jobFor(ch, e, site) {
   // site: the video twin of a channel that uploads audio to the phone — the
   // phone needs m4a, but a video channel should still have its MP4 to watch
-  // on the site, so it isn't stuck audio-only everywhere.
+  // on the site, so it isn't stuck audio-only everywhere. It's available to
+  // download from the site like any other finished job, but marked so the
+  // desktop app's own auto-fetch-everything-into-the-vault loop skips it —
+  // these can be large and recurring, and nobody asked for every episode to
+  // land on their computer automatically.
   const asYemot = ch.yemot && !site;
   return {
-    videoId: site ? e.videoId + "-vid" : e.videoId, ...(site ? { ytId: e.videoId } : {}),
+    videoId: site ? e.videoId + "-vid" : e.videoId, ...(site ? { ytId: e.videoId, noAutoPc: true } : {}),
     channelId: ch.id, channelName: ch.name, title: e.title,
     published: e.published, url: e.url || "https://www.youtube.com/watch?v=" + e.videoId, ...(e.minutes ? { minutes: e.minutes } : {}),
     mode: asYemot ? "m4a" : ch.mode, minMinutes: asYemot ? 0 : ch.minMinutes, status: "queued",
@@ -3058,7 +3062,7 @@ async function autoDownload() {
   dlBusy = true;
   const got = JSON.parse(load("autoDlGot") || "[]");
   for (const j of S.jobs) {
-    if (j.status !== "done" || !j.fileUrl || j.pcGot || j.updated < since || got.includes(j.videoId)) continue;
+    if (j.status !== "done" || !j.fileUrl || j.pcGot || j.noAutoPc || j.updated < since || got.includes(j.videoId)) continue;
     const f = document.createElement("iframe"); f.style.display = "none"; f.src = j.fileUrl; document.body.appendChild(f);
     got.push(j.videoId); store("autoDlGot", JSON.stringify(got.slice(-500)));
     toast("מוריד: " + j.title); await new Promise((r) => setTimeout(r, 1500));

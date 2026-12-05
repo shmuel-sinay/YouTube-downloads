@@ -554,6 +554,8 @@ class Downloader(threading.Thread):
                 for job in st.get("jobs", []):
                     if job.get("status") != "done" or not job.get("fileUrl"):
                         continue
+                    if job.get("noAutoPc"):
+                        continue   # e.g. a phone channel's site-only video twin — downloadable from the site, not auto-fetched
                     if job["videoId"] in self.state["got"] or (job.get("updated") or "") < since:
                         continue
                     try:
