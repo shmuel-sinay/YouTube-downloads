@@ -2451,9 +2451,12 @@ async function dashboard(env) {
 
   <section data-p="queue" class="hidden">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
-      <div class="seg" id="filter">
-        <button class="on" data-f="all">הכל</button><button data-f="active">פעילים</button>
-        <button data-f="done">הושלמו</button><button data-f="problem">בעיות</button>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <div class="seg" id="filter">
+          <button class="on" data-f="all">הכל</button><button data-f="active">פעילים</button>
+          <button data-f="done">הושלמו</button><button data-f="problem">בעיות</button>
+        </div>
+        <select id="chFilter" style="width:auto"><option value="">כל הערוצים</option></select>
       </div>
       <button class="btn ghost" id="clearHistory" type="button">${icon("trash")}<span>נקה היסטוריה</span></button>
     </div>
@@ -2688,7 +2691,7 @@ async function dashboard(env) {
 <div id="toast"></div>
 <script>
 const B = ${JSON.stringify(BASE)}, STATUS = ${JSON.stringify(STATUS)}, MODES = ${JSON.stringify(MODES)}, IC = ${JSON.stringify(IC)};
-let S = ${initial}, P = {}, FILTER = "all", HAVE = new Set();
+let S = ${initial}, P = {}, FILTER = "all", CHF = "", HAVE = new Set();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const icon = (n) => '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (IC[n] || "") + '</svg>';
@@ -2719,6 +2722,7 @@ document.querySelectorAll(".side .nav").forEach((n) => { const t = n.querySelect
 try { const p = localStorage.getItem("page"); if (p && TITLES[p]) showPage(p); } catch (e) {}
 document.querySelectorAll("#filter button").forEach((b) => b.onclick = () => {
   FILTER = b.dataset.f; document.querySelectorAll("#filter button").forEach((x) => x.classList.toggle("on", x === b)); render(); });
+$("chFilter").onchange = (e) => { CHF = e.target.value; render(); };
 
 // ---------- rendering ----------
 const STAGES = [["start", "התחלה"], ["download", "הורדה"], ["convert", "המרה"], ["zip", "אריזה"], ["finish", "סיום"]];
@@ -2858,9 +2862,16 @@ function render() {
   const active = S.jobs.filter(IN.active).length;
   $("qCount").textContent = active || ""; $("cCount").textContent = S.channels.length || "";
   $("checkText").textContent = "בדיקה אחרונה: " + ago(S.lastCheck && S.lastCheck.at) + " · אוטומטית כל 3 שעות";
-  const jobs = S.jobs.filter(IN[FILTER]);
+  const chNames = [...new Set(S.jobs.map((j) => j.channelName).filter(Boolean))].sort((a, b) => a.localeCompare(b, "he"));
+  const chSel = $("chFilter");
+  if (chSel.dataset.built !== chNames.join("\u0001")) {
+    chSel.dataset.built = chNames.join("\u0001");
+    chSel.innerHTML = '<option value="">כל הערוצים</option>' + chNames.map((n) => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join("");
+    chSel.value = CHF;
+  }
+  const jobs = S.jobs.filter(IN[FILTER]).filter((j) => !CHF || j.channelName === CHF);
   $("jobs").innerHTML = jobs.length ? jobs.map(jobRow).join("")
-    : '<div class="empty">' + icon("queue") + '<div>' + (FILTER === "all" ? "התור ריק — הוסף סרטון, ערוץ או כמות סרטונים בעמוד \\"הוספה\\"." : "אין פריטים כאן") + '</div></div>';
+    : '<div class="empty">' + icon("queue") + '<div>' + (FILTER === "all" && !CHF ? "התור ריק — הוסף סרטון, ערוץ או כמות סרטונים בעמוד \\"הוספה\\"." : "אין פריטים כאן") + '</div></div>';
   const chRow = (c) =>
     '<div class="ch"><div class="avatar">' + esc((c.name || "?").trim().charAt(0)) + '</div><div class="info">' +
     '<div class="title"><a href="' + (c.kh ? esc(c.url) : c.agentList ? esc(c.listUrl) : /^UC/.test(c.src || c.id) ? "https://www.youtube.com/channel/" + esc(c.src || c.id) : "https://www.youtube.com/playlist?list=" + esc(c.src || c.id)) + '" target="_blank" rel="noopener">' + esc(c.name) + '</a>' + (c.yemot ? ' <span class="tag">קו טלפון</span>' : '') + (c.req ? ' <span class="tag">לבקשה בטלפון</span>' : '') + '</div>' +
