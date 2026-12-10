@@ -250,6 +250,14 @@ def _refusal(r) -> str:
     return ""
 
 
+def _proxy_broken(r) -> bool:
+    """The WARP proxy itself refused the connection (not YouTube) — every
+    client tried through it fails the exact same way, so cycling through
+    them one by one just burns minutes. Skip straight to the no-WARP try."""
+    out = r.stdout + r.stderr
+    return "SocksHTTPSConnection" in out or "Failed to connect to proxy" in out or "proxy error" in out.lower()
+
+
 def _with_clients(cmd: list[str], clients: str) -> list[str]:
     """cmd with another youtube:player_client list."""
     out = list(cmd)
@@ -862,6 +870,12 @@ def _handle(job: dict) -> None:
             break                               # not YouTube refusing — no point retrying
         if "live event will begin" in out or "Premieres in" in out or "premieres in" in out:
             break                               # not aired yet — the same on every client
+        if _proxy_broken(r) and "--proxy" in c:
+            no_warp = next((t for t in tries if "--proxy" not in t[1]), None)
+            if no_warp and tuple(no_warp[1]) not in seen:
+                why = "חיבור ה-WARP נכשל"
+                tries = [t for t in tries if t is not no_warp]
+                tries.insert(n + 1, no_warp)      # every other WARP client would fail the same way — skip to it next
         if not why:                              # some other error: show it and try the next way
             errs = [l for l in out.splitlines() if "ERROR" in l]
             why = (errs[-1].split("ERROR:")[-1].strip()[:80] if errs else f"exit {r.returncode}")
