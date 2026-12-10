@@ -943,6 +943,7 @@ def run_queue() -> int:
             return done
         for job in jobs:
             try:
+                cleanup_old_files()   # headroom before every download, not just once per wake
                 handle(job)
             except Exception as e:
                 log(f"[!] {job.get('videoId')}: {e}")
@@ -961,11 +962,30 @@ _wake = threading.Event()
 _busy = threading.Event()
 
 
+# Render evicts (kills) the whole container if OUT_DIR, which sits on the
+# 2GB /tmp volume, fills up — a hard crash, not a graceful error. Videos here
+# run into the gigabytes, so a handful of them blow past 2GB long before
+# KEEP_FILES_HOURS' age-based cleanup below ever gets to them. This caps
+# total size too: once over DISK_CAP_BYTES, the oldest files go first,
+# leaving headroom, regardless of age.
+DISK_CAP_BYTES = float(os.environ.get("DISK_CAP_GB", "1.3")) * (1 << 30)
+
+
 def cleanup_old_files() -> None:
     cutoff = time.time() - KEEP_FILES_HOURS * 3600
-    for f in OUT.glob("*"):
-        if f.is_file() and f.stat().st_mtime < cutoff:
+    files = [f for f in OUT.glob("*") if f.is_file()]
+    for f in files:
+        if f.stat().st_mtime < cutoff:
             f.unlink(missing_ok=True)
+    files = sorted((f for f in OUT.glob("*") if f.is_file()), key=lambda f: f.stat().st_mtime)
+    total = sum(f.stat().st_size for f in files)
+    while total > DISK_CAP_BYTES and files:
+        f = files.pop(0)
+        try:
+            total -= f.stat().st_size
+            f.unlink(missing_ok=True)
+        except FileNotFoundError:
+            pass
 
 
 def worker_loop() -> None:
