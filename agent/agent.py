@@ -285,7 +285,7 @@ def ytdlp_cmd(job: dict, out_dir: Path) -> list[str]:
            # answer otherwise, and the free server's 512MB runs out mid-download
            # (→ Render restarts the server again and again).
            "--http-chunk-size", "4M", "--buffer-size", "64K",
-           "--output", str(out_dir / "%(title)s [%(id)s].%(ext)s"),
+           "--output", str(out_dir / "%(title).150B [%(id)s].%(ext)s"),
            "--print", "after_move:filepath",
            "--print", "before_dl:DUR %(duration)s",   # for conversion %
            "--no-warnings", "--no-quiet",
