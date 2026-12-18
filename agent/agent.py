@@ -852,7 +852,10 @@ def _handle(job: dict) -> None:
     if _LAST_GOOD["label"] is not None:
         tries.sort(key=lambda t: t[0] != _LAST_GOOD["label"])
     seen = set()
-    for n, (label, c) in enumerate(tries):
+    n = -1
+    while n + 1 < len(tries):                   # index loop: the list is reordered below when WARP fails
+        n += 1
+        label, c = tries[n]
         if tuple(c) in seen:
             continue
         seen.add(tuple(c))
@@ -874,7 +877,7 @@ def _handle(job: dict) -> None:
             no_warp = next((t for t in tries if "--proxy" not in t[1]), None)
             if no_warp and tuple(no_warp[1]) not in seen:
                 why = "חיבור ה-WARP נכשל"
-                tries = [t for t in tries if t is not no_warp]
+                tries.remove(no_warp)
                 tries.insert(n + 1, no_warp)      # every other WARP client would fail the same way — skip to it next
         if not why:                              # some other error: show it and try the next way
             errs = [l for l in out.splitlines() if "ERROR" in l]
